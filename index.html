@@ -32,16 +32,14 @@ h1{font:400 clamp(28px,4vw,40px)/1.05 Silkscreen,monospace;margin:0}
     <button id="boom">Explode</button>
     <button id="grav" aria-pressed="false">Drop</button>
     <button id="shake">Shake</button>
-    <button id="reset">Reset settings</button>
-    <button id="save" class="main">Download PNG</button>
   </div>
 </header>
 <div id="msg" role="status"></div>
 
 <style>
-main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding:10px clamp(16px,3vw,32px) 32px;max-width:1500px;margin:0 auto}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:10px clamp(16px,3vw,32px) 32px;max-width:1500px;margin:0 auto}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-.stage{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:min(68vh,640px);min-height:340px;touch-action:none;cursor:crosshair}
+.stage{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:calc(100vh - 130px);min-height:340px;touch-action:none;cursor:crosshair}
 #cv{width:100%;height:100%;display:block}
 .hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
 .side{display:grid;gap:16px;align-content:start}
@@ -62,44 +60,6 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
     <canvas id="cv" aria-label="Particle text that reacts to the mouse"></canvas>
     <div class="hint">Move through the letters · click to explode · try Drop and Shake</div>
   </div>
-  <div class="side">
-    <div class="box">
-      <h2>Text</h2>
-      <input type="text" id="text" maxlength="40" aria-label="Text to draw">
-      <label>Font
-        <select id="font">
-          <option value="900 1px Figtree">Bold sans</option>
-          <option value="400 1px Anton">Tall poster</option>
-          <option value="400 1px Silkscreen">Pixel</option>
-          <option value="900 1px 'Playfair Display'">Serif</option>
-        </select>
-      </label>
-    </div>
-    <div class="box">
-      <h2>Mouse effect</h2>
-      <div class="seg" id="modes">
-        <button type="button" data-m="push">Push</button>
-        <button type="button" data-m="pull">Pull</button>
-        <button type="button" data-m="swirl">Swirl</button>
-      </div>
-      <label><span class="row">Radius <output id="o-radius"></output></span><input type="range" id="radius" min="20" max="250"></label>
-      <label><span class="row">Force <output id="o-force"></output></span><input type="range" id="force" min="1" max="100"></label>
-      <label><span class="row">Return speed <output id="o-ret"></output></span><input type="range" id="ret" min="1" max="100"></label>
-      <label><span class="row">Shimmer <output id="o-jit"></output></span><input type="range" id="jit" min="0" max="100"></label>
-    </div>
-    <div class="box">
-      <h2>Particles</h2>
-      <label><span class="row">Dot size <output id="o-dot"></output></span><input type="range" id="dot" min="1" max="6"></label>
-      <label><span class="row">Spacing <output id="o-gap"></output></span><input type="range" id="gap" min="2" max="10"></label>
-      <div class="cols">
-        <label>Dots<input type="color" id="ink"></label>
-        <label>Background<input type="color" id="paper"></label>
-        <label>Scattered<input type="color" id="hot"></label>
-      </div>
-      <label class="chk"><input type="checkbox" id="trail"> Motion trails</label>
-      <label class="chk"><input type="checkbox" id="rainbow"> Rainbow</label>
-    </div>
-  </div>
 </main>
 
 <script>
@@ -107,7 +67,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
 const $=id=>document.getElementById(id);
 const DEF={text:"KZIOX",font:"900 1px Figtree",mode:"push",radius:110,force:55,ret:35,jit:15,dot:2,gap:4,ink:"#f2f2f2",paper:"#0b0b0b",hot:"#ff3b3b",trail:false,rainbow:false};
 let S={...DEF},grav=false,last=performance.now();
-try{const s=JSON.parse(localStorage.getItem("noiselab4")||"null");if(s)S={...S,...s}}catch(e){}
+
 const IDS=["text","font","radius","force","ret","jit","dot","gap","ink","paper","hot","trail","rainbow"];
 
 const cv=$("cv"),ctx=cv.getContext("2d"),stage=$("stage");
@@ -170,22 +130,8 @@ $("shake").onclick=()=>{for(let i=0;i<N;i++){P[i*6+2]+=(Math.random()-.5)*30;P[i
 function explode(cx=W/2,cy=H/2){for(let i=0;i<N;i++){const k=i*6,dx=P[k]-cx,dy=P[k+1]-cy,d=Math.hypot(dx,dy)||1,f=8+Math.random()*14;P[k+2]+=dx/d*f;P[k+3]+=dy/d*f}}
 $("boom").onclick=()=>explode();
 
-function sync(){
-  for(const f of IDS){const e=$(f);if(e.type==="checkbox")e.checked=S[f];else e.value=S[f]}
-  for(const f of["radius","force","ret","jit","dot","gap"])$("o-"+f).textContent=S[f]+(f==="radius"||f==="dot"||f==="gap"?" px":"");
-  document.querySelectorAll("#modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===S.mode));
-  try{localStorage.setItem("noiselab4",JSON.stringify(S))}catch(e){}
-}
-let rb;
-for(const f of IDS){const e=$(f);e.addEventListener("input",()=>{
-  S[f]=e.type==="checkbox"?e.checked:e.type==="range"?+e.value:e.value;sync();
-  if(f==="text"||f==="font"||f==="gap"){clearTimeout(rb);rb=setTimeout(build,120)}})}
-document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;sync()});
-$("reset").onclick=()=>{S={...DEF,text:S.text};sync();build()};
-
-const msg=t=>{$("msg").textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$("msg").textContent="",4000)};
-$("save").onclick=()=>{cv.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="kziox-"+Date.now()+".png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);msg("Saved PNG")},"image/png")};
-
+function sync(){}
+const msg=()=>{};
 new ResizeObserver(()=>{clearTimeout(rb);rb=setTimeout(build,100)}).observe(stage);
 const start=d=>{if(d&&d.v===3){const{v,...r}=d;S={...S,...r}}S.text=DEF.text;sync();
   document.fonts.load(S.font.replace(" 1px "," 80px ")).catch(()=>{}).finally(()=>{build();if(!reduce)explode()});
